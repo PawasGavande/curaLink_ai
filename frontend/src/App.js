@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from "react";
 import axios from "axios";
 import "./App.css";
 
+const API_URL = process.env.REACT_APP_API_URL || "http://localhost:5000";
+
 const CHIPS = [
   "Symptoms of Type 2 Diabetes",
   "Hypertension treatment guidelines",
@@ -13,6 +15,7 @@ function App() {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [currentDisease, setCurrentDisease] = useState("");
   const chatRef = useRef(null);
 
   useEffect(() => {
@@ -21,9 +24,41 @@ function App() {
     }
   }, [messages, loading]);
 
+  const getDiseaseFromQuery = (query) => {
+    const lowerQuery = query.toLowerCase();
+    const ofMatch = lowerQuery.match(/\b(?:of|for|about)\s+(.+)$/);
+    if (ofMatch) return ofMatch[1].replace(/[?.!]+$/, "").trim();
+
+    return lowerQuery.replace(/[?.!]+$/, "").trim();
+  };
+
+  const isNewDiseaseSearch = (query) => {
+    const lowerQuery = query.toLowerCase().replace(/[?.!]+$/, "").trim();
+    const knownConditions = [
+      "blood cancer",
+      "lung cancer",
+      "diabetes",
+      "type 1 diabetes",
+      "type 2 diabetes",
+      "hypertension",
+      "covid-19",
+    ];
+
+    return (
+      knownConditions.some((condition) => lowerQuery.includes(condition)) ||
+      lowerQuery.split(/\s+/).length <= 3
+    );
+  };
+
   const sendMessage = async (text) => {
     const query = (text || input).trim();
     if (!query) return;
+
+    const shouldStartNewSearch =
+      messages.length === 0 || isNewDiseaseSearch(query);
+    const diseaseForRequest = shouldStartNewSearch
+      ? getDiseaseFromQuery(query)
+      : currentDisease;
 
     setMessages((prev) => [...prev, { type: "user", text: query }]);
     setInput("");
@@ -31,12 +66,16 @@ function App() {
 
     try {
       const res = await axios.post(
-        "https://crushing-hangover-shawl.ngrok-free.dev/api/query",
+        `${API_URL}/api/query`,
         {
-          disease: query.toLowerCase(),
+          disease: diseaseForRequest,
           query,
         }
       );
+
+      if (shouldStartNewSearch && diseaseForRequest) {
+        setCurrentDisease(diseaseForRequest);
+      }
 
       setMessages((prev) => [
         ...prev,
@@ -52,7 +91,7 @@ function App() {
         ...prev,
         {
           type: "bot",
-          text: "⚠️ Backend not responding. Make sure server + ngrok are running.",
+          text: "⚠️ Backend not responding. Make sure the local server is running.",
         },
       ]);
     }
