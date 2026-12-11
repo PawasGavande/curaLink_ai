@@ -240,6 +240,8 @@ Refer to the research papers listed below.
 // =========================
 // 🔹 MAIN API
 // =========================
+app.get("/health", (req, res) => res.json({ status: "ok" }));
+
 app.post("/api/query", async (req, res) => {
   try {
     const { disease, query } = req.body;
